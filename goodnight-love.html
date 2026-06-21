@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>💕 Word Search for My Love</title>
+    <style>
+        /* ── Reset & Base ── */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+            background: radial-gradient(ellipse at 30% 20%, #1a0a2e, #0d0620);
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* ── Stars background ── */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle var(--d) ease-in-out infinite alternate;
+        }
+        @keyframes twinkle {
+            0% {
+                opacity: 0.2;
+                transform: scale(0.8);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+        }
+
+        /* ── Container ── */
+        .container {
+            position: relative;
+            z-index: 1;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 48px;
+            padding: 40px 35px 45px;
+            max-width: 620px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
+            text-align: center;
+            border: 1px solid rgba(255, 200, 255, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .title {
+            font-size: 1.8rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #f9b4d7, #ff7eb3, #f9b4d7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+        .subtitle {
+            color: rgba(255, 220, 240, 0.6);
+            font-size: 0.95rem;
+            font-weight: 300;
+            letter-spacing: 1px;
+            margin-bottom: 22px;
+        }
+
+        /* ── Grid ── */
+        .grid-wrapper {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 22px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 5px;
+            max-width: 440px;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+        }
+        .cell {
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: rgba(255, 240, 250, 0.85);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            border: 2px solid transparent;
+            position: relative;
+            aspect-ratio: 1 / 1;
+            text-shadow: 0 0 8px rgba(255, 200, 240, 0.15);
+        }
+        .cell:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: scale(1.04);
+            z-index: 2;
+        }
+        .cell:active {
+            transform: scale(0.92);
+        }
+
+        .cell.selected {
+            background: rgba(255, 120, 180, 0.25);
+            border-color: rgba(255, 120, 200, 0.5);
+            box-shadow: 0 0 20px rgba(255, 80, 180, 0.25), inset 0 0 20px rgba(255, 80, 180, 0.08);
+            transform: scale(1.04);
+            color: #fff;
+            text-shadow: 0 0 20px rgba(255, 150, 220, 0.6);
+        }
+        .cell.selected .order-badge {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #ff7eb3;
+            color: #1a0a2e;
+            font-size: 0.55rem;
+            font-weight: 700;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 12px rgba(255, 120, 200, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .cell.found {
+            background: rgba(255, 215, 0, 0.2);
+            border-color: #ffd700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.25), inset 0 0 30px rgba(255, 215, 0, 0.05);
+            color: #ffd700;
+            text-shadow: 0 0 25px rgba(255, 215, 0, 0.4);
+            cursor: default;
+            animation: glowPulse 1.8s ease-in-out infinite;
+        }
+        .cell.found .order-badge {
+            display: none;
+        }
+        @keyframes glowPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 20px rgba(255, 215, 0, 0.15), inset 0 0 20px rgba(255, 215, 0, 0.02);
+            }
+            50% {
+                box-shadow: 0 0 40px rgba(255, 215, 0, 0.35), inset 0 0 40px rgba(255, 215, 0, 0.06);
+            }
+        }
+
+        /* ── Word List ── */
+        .word-list {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px 22px;
+            margin-bottom: 20px;
+        }
+        .word-item {
+            font-size: 1.0rem;
+            font-weight: 600;
+            color: rgba(255, 220, 240, 0.4);
+            letter-spacing: 1px;
+            transition: all 0.5s ease;
+            padding: 4px 14px;
+            border-radius: 30px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .word-item.found {
+            color: #ffd700;
+            background: rgba(255, 215, 0, 0.08);
+            border-color: rgba(255, 215, 0, 0.2);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.06);
+        }
+        .word-item .check {
+            display: inline-block;
+            margin-right: 6px;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .word-item.found .check {
+            opacity: 1;
+        }
+
+        /* ── Status / Hint ── */
+        .status {
+            color: rgba(255, 220, 240, 0.4);
+            font-size: 0.85rem;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            min-height: 1.6rem;
+            margin-bottom: 6px;
+            transition: all 0.3s ease;
+        }
+        .status.error {
+            color: #ff6b8a;
+            animation: shake 0.45s ease;
+        }
+        .status.success {
+            color: #ffd700;
+        }
+
+        @keyframes shake {
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+            20% {
+                transform: translateX(-8px);
+            }
+            40% {
+                transform: translateX(8px);
+            }
+            60% {
+                transform: translateX(-5px);
+            }
+            80% {
+                transform: translateX(5px);
+            }
+        }
+
+        .reset-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            color: rgba(255, 220, 240, 0.5);
+            padding: 8px 22px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 4px;
+            letter-spacing: 0.5px;
+        }
+        .reset-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 220, 240, 0.8);
+            transform: scale(1.04);
+        }
+
+        /* ── Message Overlay ── */
+        .message-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(10, 3, 25, 0.88);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1.2s ease;
+            padding: 30px;
+            overflow-y: auto;
+        }
+        .message-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .message-content {
+            max-width: 600px;
+            text-align: center;
+            transform: scale(0.92) translateY(20px);
+            transition: transform 1s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.8s ease;
+            opacity: 0;
+        }
+        .message-overlay.show .message-content {
+            transform: scale(1) translateY(0);
+            opacity: 1;
+            transition-delay: 0.3s;
+        }
+
+        .message-content .big-heart {
+            font-size: 4.2rem;
+            display: block;
+            margin-bottom: 6px;
+            animation: floatHeart 2.8s ease-in-out infinite;
+        }
+        @keyframes floatHeart {
+            0%,
+            100% {
+                transform: translateY(0) scale(1);
+            }
+            50% {
+                transform: translateY(-18px) scale(1.08);
+            }
+        }
+
+        .message-content h2 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ffb3d1, #ff7eb3, #ffb3d1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+            margin-bottom: 12px;
+        }
+
+        .message-content .love-letter {
+            color: rgba(255, 220, 240, 0.85);
+            font-size: 1.0rem;
+            font-weight: 300;
+            line-height: 1.8;
+            margin-bottom: 18px;
+            letter-spacing: 0.2px;
+            white-space: pre-wrap;
+            text-align: left;
+            padding: 0 6px;
+        }
+
+        .message-content .close-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: rgba(255, 220, 240, 0.6);
+            padding: 10px 32px;
+            border-radius: 40px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 4px;
+            letter-spacing: 0.5px;
+        }
+        .message-content .close-btn:hover {
+            background: rgba(255, 255, 255, 0.14);
+            color: #fff;
+            transform: scale(1.04);
+        }
+
+        .floating-hearts {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .floating-hearts span {
+            position: absolute;
+            font-size: 1.8rem;
+            animation: floatUp var(--dur) linear infinite;
+            opacity: 0.3;
+        }
+        @keyframes floatUp {
+            0% {
+                transform: translateY(110vh) rotate(0deg) scale(0.6);
+                opacity: 0;
+            }
+            10% {
+                opacity: 0.5;
+            }
+            90% {
+                opacity: 0.5;
+            }
+            100% {
+                transform: translateY(-10vh) rotate(720deg) scale(1.2);
+                opacity: 0;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .container {
+                padding: 24px 16px 30px;
+                border-radius: 32px;
+            }
+            .title {
+                font-size: 1.4rem;
+            }
+            .subtitle {
+                font-size: 0.8rem;
+                margin-bottom: 16px;
+            }
+            .grid {
+                gap: 4px;
+                max-width: 340px;
+            }
+            .cell {
+                font-size: 1.1rem;
+                border-radius: 8px;
+            }
+            .cell.selected .order-badge {
+                width: 15px;
+                height: 15px;
+                font-size: 0.45rem;
+                top: -5px;
+                right: -5px;
+            }
+            .word-list {
+                gap: 6px 12px;
+            }
+            .word-item {
+                font-size: 0.85rem;
+                padding: 2px 10px;
+            }
+            .message-content h2 {
+                font-size: 1.8rem;
+            }
+            .message-content .love-letter {
+                font-size: 0.9rem;
+            }
+        }
+        @media (max-width: 400px) {
+            .grid {
+                gap: 3px;
+                max-width: 280px;
+            }
+            .cell {
+                font-size: 0.9rem;
+                border-radius: 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ─── Stars ─── -->
+    <div class="stars" id="stars"></div>
+
+    <!-- ─── Main Container ─── -->
+    <div class="container" id="app">
+        <h1 class="title">💕 word search for you</h1>
+        <p class="subtitle">find all the words hidden below ✨</p>
+
+        <div class="grid-wrapper">
+            <div class="grid" id="grid"></div>
+        </div>
+
+        <div class="word-list" id="wordList">
+            <div class="word-item" data-word="LOVE"><span class="check">✨</span> LOVE</div>
+            <div class="word-item" data-word="CUTE"><span class="check">✨</span> CUTE</div>
+            <div class="word-item" data-word="FLOPSYS"><span class="check">✨</span> FLOPSYS</div>
+            <div class="word-item" data-word="DIUU"><span class="check">✨</span> DIUU</div>
+            <div class="word-item" data-word="WIFE"><span class="check">✨</span> WIFE</div>
+            <div class="word-item" data-word="MISSINGYOU"><span class="check">✨</span> MISSING YOU</div>
+            <div class="word-item" data-word="GOODNIGHT"><span class="check">✨</span> GOODNIGHT</div>
+            <div class="word-item" data-word="FAVORITES"><span class="check">✨</span> FAVORITES</div>
+        </div>
+
+        <div class="status" id="status">click letters in order to form a word 💕</div>
+
+        <button class="reset-btn" id="resetBtn">⟳ new game</button>
+    </div>
+
+    <!-- ─── Goodnight / Love Letter Overlay ─── -->
+    <div class="message-overlay" id="messageOverlay">
+        <div class="floating-hearts" id="floatingHearts"></div>
+        <div class="message-content">
+            <span class="big-heart">💌</span>
+            <h2>for my love, always 💕</h2>
+            <div class="love-letter">
+Hey my love, while I'm not by your present, I just wanted to let you know I'm always thinking about you, every second, to every minute, every day. I get so excited when I see your notifcation on my phone, I understand this isn't a physical love letter note, but I wanted to be creative and show I love you and this relationship, I'm going to pour all my time and effort, despite our high and lows, whatever is coming for us, I want to reassurce you I will always battle for us, I love you so much and let's have an amazing day tmrw! x
+            </div>
+            <button class="close-btn" id="closeMsgBtn">🌙 I love you, goodnight</button>
+        </div>
+    </div>
+
+    <script>
+        // ────────────────────────────────────────────────
+        //  CONFIG
+        // ────────────────────────────────────────────────
+
+        const GRID_SIZE = 10;
+
+        // All words & their exact positions (row, col) 0-indexed
+        const WORD_POSITIONS = {
+            LOVE: [
+                [0, 0],
+                [0, 1],
+                [0, 2],
+                [0, 3]
+            ],
+            CUTE: [
+                [1, 0],
+                [1, 1],
+                [1, 2],
+                [1, 3]
+            ],
+            FLOPSYS: [
+                [2, 0],
+                [2, 1],
+                [2, 2],
+                [2, 3],
+                [2, 4],
+                [2, 5],
+                [2, 6]
+            ],
+            DIUU: [
+                [3, 0],
+                [3, 1],
+                [3, 2],
+                [3, 3]
+            ],
+            WIFE: [
+                [4, 0],
+                [4, 1],
+                [4, 2],
+                [4, 3]
+            ],
+            MISSINGYOU: [
+                [5, 0],
+                [5, 1],
+                [5, 2],
+                [5, 3],
+                [5, 4],
+                [5, 5],
+                [5, 6],
+                [5, 7],
+                [5, 8],
+                [5, 9]
+            ],
+            GOODNIGHT: [
+                [6, 0],
+                [6, 1],
+                [6, 2],
+                [6, 3],
+                [6, 4],
+                [6, 5],
+                [6, 6],
+                [6, 7],
+                [6, 8]
+            ],
+            FAVORITES: [
+                [7, 0],
+                [7, 1],
+                [7, 2],
+                [7, 3],
+                [7, 4],
+                [7, 5],
+                [7, 6],
+                [7, 7],
+                [7, 8]
+            ]
+        };
+
+        const WORDS = Object.keys(WORD_POSITIONS).map(key => ({
+            word: key,
+            positions: WORD_POSITIONS[key]
+        }));
+
+        // ────────────────────────────────────────────────
+        //  STATE
+        // ────────────────────────────────────────────────
+
+        let gridData = [];
+        let selected = []; // array of [row, col]
+        let foundWords = new Set();
+        let isChecking = false;
+
+        // DOM refs
+        const gridEl = document.getElementById('grid');
+        const statusEl = document.getElementById('status');
+        const wordItems = document.querySelectorAll('.word-item');
+        const resetBtn = document.getElementById('resetBtn');
+        const overlay = document.getElementById('messageOverlay');
+        const closeMsgBtn = document.getElementById('closeMsgBtn');
+        const floatingHeartsEl = document.getElementById('floatingHearts');
+
+        // ────────────────────────────────────────────────
+        //  STARS
+        // ────────────────────────────────────────────────
+
+        function createStars() {
+            const container = document.getElementById('stars');
+            const count = 120;
+            for (let i = 0; i < count; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const size = Math.random() * 3 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.setProperty('--d', (Math.random() * 3 + 1.5) + 's');
+                star.style.animationDelay = (Math.random() * 4) + 's';
+                container.appendChild(star);
+            }
+        }
+        createStars();
+
+        // ────────────────────────────────────────────────
+        //  GRID GENERATION
+        // ────────────────────────────────────────────────
+
+        function generateGrid() {
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            const grid = [];
+            for (let r = 0; r < GRID_SIZE; r++) {
+                grid[r] = [];
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    grid[r][c] = letters[Math.floor(Math.random() * letters.length)];
+                }
+            }
+
+            // Place each word
+            WORDS.forEach(({ word, positions }) => {
+                for (let i = 0; i < word.length; i++) {
+                    const [r, c] = positions[i];
+                    grid[r][c] = word[i];
+                }
+            });
+
+            return grid;
+        }
+
+        // ────────────────────────────────────────────────
+        //  RENDER
+        // ────────────────────────────────────────────────
+
+        function renderGrid() {
+            gridEl.innerHTML = '';
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.textContent = gridData[r][c];
+
+                    // Check if part of a found word
+                    let isFound = false;
+                    for (const w of WORDS) {
+                        if (foundWords.has(w.word)) {
+                            if (w.positions.some(([pr, pc]) => pr === r && pc === c)) {
+                                isFound = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (isFound) {
+                        cell.classList.add('found');
+                    }
+
+                    // Check if selected
+                    const selIdx = selected.findIndex(([sr, sc]) => sr === r && sc === c);
+                    if (selIdx !== -1 && !isFound) {
+                        cell.classList.add('selected');
+                        const badge = document.createElement('span');
+                        badge.className = 'order-badge';
+                        badge.textContent = selIdx + 1;
+                        cell.appendChild(badge);
+                    }
+
+                    cell.addEventListener('click', () => onCellClick(r, c));
+                    gridEl.appendChild(cell);
+                }
+            }
+            updateWordList();
+        }
+
+        function updateWordList() {
+            wordItems.forEach(el => {
+                const word = el.dataset.word;
+                if (foundWords.has(word)) {
+                    el.classList.add('found');
+                } else {
+                    el.classList.remove('found');
+                }
+            });
+        }
+
+        function setStatus(text, type = '') {
+            statusEl.textContent = text;
+            statusEl.className = 'status' + (type ? ' ' + type : '');
+        }
+
+        // ────────────────────────────────────────────────
+        //  LOGIC
+        // ────────────────────────────────────────────────
+
+        function onCellClick(row, col) {
+            if (isChecking) return;
+            if (foundWords.size === WORDS.length) return;
+
+            // If cell is already found, ignore
+            for (const w of WORDS) {
+                if (foundWords.has(w.word)) {
+                    if (w.positions.some(([pr, pc]) => pr === row && pc === col)) {
+                        return;
+                    }
+                }
+            }
+
+            // Toggle selection
+            const idx = selected.findIndex(([r, c]) => r === row && c === col);
+            if (idx !== -1) {
+                selected.splice(idx, 1);
+                renderGrid();
+                setStatus('click letters in order to form a word 💕');
+                return;
+            }
+
+            // Max 10 letters (longest word)
+            if (selected.length >= 10) {
+                setStatus('you already have 10 letters — deselect one first', 'error');
+                return;
+            }
+
+            selected.push([row, col]);
+            renderGrid();
+
+            // Check after each addition
+            checkSelection();
+        }
+
+        function checkSelection() {
+            if (selected.length === 0) {
+                setStatus('click letters in order to form a word 💕');
+                return;
+            }
+
+            const letters = selected.map(([r, c]) => gridData[r][c]);
+            const wordStr = letters.join('');
+
+            const targetWords = WORDS.filter(w => !foundWords.has(w.word));
+
+            // 1. Exact match?
+            let matched = null;
+            for (const w of targetWords) {
+                if (w.word === wordStr) {
+                    matched = w;
+                    break;
+                }
+            }
+
+            if (matched) {
+                // Check positions
+                const posMatch = selected.every(([r, c], i) => {
+                    const [pr, pc] = matched.positions[i];
+                    return r === pr && c === pc;
+                });
+
+                if (!posMatch) {
+                    setStatus(`"${wordStr}" is correct, but you need to select its letters from the grid!`, 'error');
+                    setTimeout(() => {
+                        clearSelection();
+                        setStatus('click letters in order to form a word 💕');
+                    }, 900);
+                    return;
+                }
+
+                // FOUND!
+                foundWords.add(matched.word);
+                setStatus(`🎉 you found "${matched.word}"! so lovely! 💕`, 'success');
+                clearSelection();
+                renderGrid();
+
+                if (foundWords.size === WORDS.length) {
+                    setTimeout(() => showGoodnightMessage(), 600);
+                } else {
+                    const remaining = WORDS.filter(w => !foundWords.has(w.word));
+                    setStatus(`✨ ${remaining.length} more to go! keep going ✨`, 'success');
+                }
+                return;
+            }
+
+            // 2. Prefix check (helps her stay on track)
+            const isPrefix = targetWords.some(w => w.word.startsWith(wordStr));
+            if (isPrefix) {
+                const next = targetWords.map(w => w.word).join(', ');
+                setStatus(`keep selecting… (${wordStr} is a start) ✨`);
+                return;
+            }
+
+            // 3. Not a match, not a prefix → clear with error
+            setStatus(`"${wordStr}" isn't leading to any word… try again`, 'error');
+            setTimeout(() => {
+                clearSelection();
+                setStatus('click letters in order to form a word 💕');
+            }, 700);
+        }
+
+        function clearSelection() {
+            selected = [];
+            renderGrid();
+        }
+
+        // ────────────────────────────────────────────────
+        //  GOODNIGHT / LOVE LETTER OVERLAY
+        // ────────────────────────────────────────────────
+
+        function showGoodnightMessage() {
+            floatingHeartsEl.innerHTML = '';
+            const emojis = ['💕', '💗', '🌙', '✨', '💖', '🌟', '💝', '🌷', '🌸', '💫', '❤️', '🧡'];
+            for (let i = 0; i < 30; i++) {
+                const span = document.createElement('span');
+                span.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                span.style.left = (Math.random() * 100) + '%';
+                span.style.fontSize = (Math.random() * 2 + 1.2) + 'rem';
+                span.style.setProperty('--dur', (Math.random() * 6 + 4) + 's');
+                span.style.animationDelay = (Math.random() * 8) + 's';
+                floatingHeartsEl.appendChild(span);
+            }
+            overlay.classList.add('show');
+        }
+
+        function hideGoodnightMessage() {
+            overlay.classList.remove('show');
+        }
+
+        // ────────────────────────────────────────────────
+        //  RESET
+        // ────────────────────────────────────────────────
+
+        function resetGame() {
+            hideGoodnightMessage();
+            foundWords.clear();
+            clearSelection();
+            gridData = generateGrid();
+            renderGrid();
+            setStatus('click letters in order to form a word 💕');
+            wordItems.forEach(el => el.classList.remove('found'));
+        }
+
+        // ────────────────────────────────────────────────
+        //  INIT
+        // ────────────────────────────────────────────────
+
+        gridData = generateGrid();
+        renderGrid();
+        setStatus('click letters in order to form a word 💕');
+
+        // ─── Event Listeners ───
+        resetBtn.addEventListener('click', resetGame);
+        closeMsgBtn.addEventListener('click', hideGoodnightMessage);
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) hideGoodnightMessage();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && overlay.classList.contains('show')) hideGoodnightMessage();
+        });
+
+        console.log('💕 Words to find:', WORDS.map(w => w.word).join(', '));
+        console.log('Positions:', WORD_POSITIONS);
+    </script>
+
+</body>
+</html>
